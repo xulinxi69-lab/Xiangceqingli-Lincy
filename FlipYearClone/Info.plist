@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>翻页书相册清理</string>
+	<string>相册清理</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,15 +17,15 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>3</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>需要访问你的照片，才能把相册变成一年一本的翻页书，并帮你清理不要的照片。照片只在你的手机本地处理，不上传。</string>
+	<string>需要访问你的照片，才能帮你清理不要的照片。照片只在你的手机本地处理，不上传。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>需要保存翻页书分享卡片到相册。</string>
+	<string>需要保存照片到相册。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
