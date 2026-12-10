@@ -51,7 +51,7 @@
 
 这个仓库里的 IPA 是**未签名**的，不能直接在 iPhone 上打开安装，要用 Sideloadly 在 Windows 上自己签名：
 
-1. 打开仓库的 **Actions**，找到最新一次成功的 `Build unsigned IPA`，下载 Artifact `FlipYearClone-unsigned-ipa`（里面是 `FlipYearClone-unsigned.ipa`）；或者打开 **Releases**，下载 `v1.2.3` 的 IPA。
+1. 打开仓库的 **Actions**，找到最新一次成功的 `Build unsigned IPA`，下载 Artifact `FlipYearClone-unsigned-ipa`（里面是 `FlipYearClone-unsigned.ipa`）；或者打开 **Releases**，下载 `v1.2.4` 的 IPA。
    - 如果 Releases 里没有新版本，是因为自动发 Release 被 GitHub 权限拦住了（Actions 的 Workflow permissions 是只读）：去仓库 Settings → Actions → General → Workflow permissions，改成 **Read and write permissions**，保存，再重新跑一次编译；或者直接从 Actions 的 Artifacts 里下载，一样能装。
 2. Windows 电脑安装 Sideloadly（https://sideloadly.io/）和苹果官网版 iTunes。
 3. iPhone 用数据线连电脑，解锁，在 Sideloadly 里选你的 iPhone，拖入 IPA，填 Apple ID，点 Start，等 100%。

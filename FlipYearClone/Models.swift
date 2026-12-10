@@ -156,23 +156,30 @@ struct PhotoItem: Identifiable, Hashable {
 struct SimilarGroup: Identifiable {
     let id = UUID()
     var photos: [PhotoItem]
-    var best: PhotoItem { photos.sorted(by: PhotoStore.bestFirst).first ?? photos[0] }
+    // 最好的一张；组为空时返回 nil（以前用 photos[0] 兜底，空组会崩溃）
+    var best: PhotoItem? { photos.sorted(by: PhotoStore.bestFirst).first }
 }
 
-struct AlbumItem: Identifiable {
-    let id: String
+struct AlbumItem: Identifiable, Hashable {
+    let id: String  // PHAssetCollection.localIdentifier，稳定唯一
     let title: String
     let count: Int
     let collection: PHAssetCollection
     var cover: PhotoItem?
+    // 只按 id 哈希/比较：PHAssetCollection 本身不是 Hashable，
+    // 不能直接参与合成 Hashable，否则 CleanupMode 无法编译。
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    static func == (lhs: AlbumItem, rhs: AlbumItem) -> Bool { lhs.id == rhs.id }
 }
 
-struct MonthItem: Identifiable {
-    let id: String
+struct MonthItem: Identifiable, Hashable {
+    let id: String  // "yyyy-MM"，稳定唯一
     let year: Int
     let month: Int
     let count: Int
     var label: String { "\(year)年\(month)月" }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    static func == (lhs: MonthItem, rhs: MonthItem) -> Bool { lhs.id == rhs.id }
 }
 
 // MARK: - 每日目标 + 当日心情（本地 UserDefaults）
