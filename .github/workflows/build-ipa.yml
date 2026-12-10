@@ -1,0 +1,38 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Select Xcode 16
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || sudo xcode-select -p; xcodebuild -version
+      - name: Build archive (unsigned)
+        run: |
+          xcodebuild -project FlipYearClone.xcodeproj -scheme FlipYearClone -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_STYLE=Manual archive -archivePath build/FlipYearClone.xcarchive
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/FlipYearClone.xcarchive/Products/Applications/FlipYearClone.app Payload/
+          zip -r FlipYearClone-unsigned.ipa Payload
+          ls -lh FlipYearClone-unsigned.ipa
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlipYearClone-unsigned-ipa
+          path: FlipYearClone-unsigned.ipa
+          if-no-files-found: error
+      - name: Create GitHub Release with IPA
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: v1.0.0
+          name: v1.0.0 未签名 IPA
+          body: "未签名 IPA：用 Sideloadly 在 Windows 上自己签名安装。不要直接在 iPhone 上打开安装。"
+          files: FlipYearClone-unsigned.ipa
