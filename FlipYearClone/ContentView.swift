@@ -127,66 +127,93 @@ struct ModeRow: View {
     }
 }
 
-// MARK: - 每日状态编辑
+// MARK: - 每日状态编辑（v3.6 贴近参考图：4×4 完整小动物 + 名字在下）
 struct MoodEditorView: View {
     @EnvironmentObject var daily: DailyStore
     @Environment(\.dismiss) var dismiss
     @State private var mood = "开心"
     @State private var text = ""
+
+    // 4 列，和参考图一致；间距收紧，让 16 格尽量一屏放下
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(DailyStore.todayLabel()).foregroundColor(.mujiGray)
-                Text("我的每日状态是…").font(.title2).foregroundColor(.mujiInk)
-                // 16 个水彩小动物状态：每种一个小动物 + 粉彩圆底 + 粉腮红 + 小星星，
-                // 选中是实色圆底 + 同色描边 + 小气泡
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
-                    ForEach(MoodInfo.all, id: \.name) { info in
-                        Button { mood = info.name } label: {
-                            VStack(spacing: 6) {
-                                DailyStateFace(info: info, size: 56)
-                                    .opacity(mood == info.name ? 1 : 0.75)
-                                    .scaleEffect(mood == info.name ? 1.08 : 1.0)
-                                Text(info.name)
-                                    .font(.subheadline)
-                                    .foregroundColor(mood == info.name ? info.inkColor : .mujiInk)
-                                    .fontWeight(mood == info.name ? .semibold : .regular)
-                                Text(info.bubble)
-                                    .font(.system(size: 10))
-                                    .foregroundColor(.mujiGray)
-                            }
-                            .frame(maxWidth: .infinity).padding(.vertical, 10)
-                            .background(Color.mujiCard)
-                            .cornerRadius(12)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(mood == info.name ? info.inkColor : Color.mujiLine,
-                                            lineWidth: mood == info.name ? 2 : 0.5)
-                            )
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        // 标题 + 副标题，跟参考图同一句话
+                        VStack(alignment: .center, spacing: 6) {
+                            Text("我的每日状态是…")
+                                .font(.system(size: 26, weight: .medium, design: .serif))
+                                .foregroundColor(.mujiInk)
+                                .frame(maxWidth: .infinity)
+                            Text("点击选择今天的心情 · 16 种状态")
+                                .font(.subheadline)
+                                .foregroundColor(.mujiGray)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.top, 4)
+
+                        // 16 个完整水彩小动物，点选；选中的放大加描边
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            ForEach(MoodInfo.all, id: \.name) { info in
+                                Button { mood = info.name } label: {
+                                    VStack(spacing: 4) {
+                                        DailyStateFace(info: info, size: 62)
+                                            .opacity(mood == info.name ? 1 : 0.82)
+                                            .scaleEffect(mood == info.name ? 1.06 : 1.0)
+                                        Text(info.name)
+                                            .font(.subheadline)
+                                            .foregroundColor(mood == info.name ? info.inkColor : .mujiInk)
+                                            .fontWeight(mood == info.name ? .semibold : .regular)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(mood == info.name ? info.color.opacity(0.28) : Color.clear)
+                                    .cornerRadius(12)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(mood == info.name ? info.inkColor : Color.mujiLine,
+                                                    lineWidth: mood == info.name ? 2 : 0.5)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        // 写一句今天的状态
+                        Text("写一句今天的状态").font(.headline).foregroundColor(.mujiInk)
+                        TextEditor(text: $text)
+                            .frame(height: 90)
+                            .padding(8)
+                            .scrollContentBackground(.hidden)
+                            .background(Color.mujiCard)
+                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.mujiLine, lineWidth: 0.5))
                     }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
                 }
-                Text("写一句今天的状态").font(.headline).foregroundColor(.mujiInk)
-                TextEditor(text: $text)
-                    .frame(height: 120)
-                    .padding(8)
-                    .scrollContentBackground(.hidden)
-                    .background(Color.mujiCard)
-                    .cornerRadius(8)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.mujiLine, lineWidth: 0.5))
-                Spacer()
-                Button("保存今天的状态") {
-                    daily.saveMood(mood: mood, text: text)
-                    dismiss()
+
+                // 底部「取消 / 完成」，和参考图一致，始终在屏幕内
+                HStack(spacing: 12) {
+                    Button("取消") { dismiss() }
+                        .frame(maxWidth: .infinity).padding(14)
+                        .background(Color.mujiCard).foregroundColor(.mujiInk).cornerRadius(10)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.mujiLine, lineWidth: 0.5))
+                    Button("完成") {
+                        daily.saveMood(mood: mood, text: text)
+                        dismiss()
+                    }
+                    .frame(maxWidth: .infinity).padding(14)
+                    .background(Color.mujiAccent).foregroundColor(.mujiOnAccent).cornerRadius(10)
                 }
-                .frame(maxWidth: .infinity).padding(14)
-                .background(Color.mujiAccent).foregroundColor(.mujiOnAccent).cornerRadius(10)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(Color.mujiBg)
+                .overlay(Divider(), alignment: .top)
             }
-            .padding(20)
             .background(Color.mujiBg)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("关闭") { dismiss() } }
             .onAppear {
                 if let t = daily.todayMood { mood = t.mood; text = t.text }
             }

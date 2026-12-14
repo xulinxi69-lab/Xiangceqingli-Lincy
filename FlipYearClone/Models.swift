@@ -109,18 +109,18 @@ extension DailyStateInfo {
 // 兼容旧名：原来叫 MoodInfo 的地方都继续能用
 typealias MoodInfo = DailyStateInfo
 
-// MARK: - 水彩小动物脸：真实图片（Assets.xcassets 里的水彩画）
-// 以前是 SwiftUI 手绘圆底 + emoji 动物脸，看起来很廉价；现在 16 个状态
-// 都是真正生成的水彩小动物图（粉彩圆底 + 粉腮红 + 小星星），直接用 Image 显示。
+// MARK: - 水彩小动物：真实图片（Assets.xcassets 里的水彩画）
+// v3.6：图片换成了 Lin 指定的那套「完整小动物」水彩插画（微死橘猫、开心小熊…）。
+// 以前把图裁成圆形会把小动物的身体/星星切掉，看起来像“图表放错了”；
+// 现在按原图完整显示（scaledToFit，不裁圆），和参考图一致。
 struct DailyStateFace: View {
     let info: DailyStateInfo
     var size: CGFloat = 56
     var body: some View {
         Image(info.imageName)
             .resizable()
-            .scaledToFill()
+            .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(Circle())
     }
 }
 
