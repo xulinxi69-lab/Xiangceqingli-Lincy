@@ -28,7 +28,6 @@ struct ContentView: View {
 struct HomeView: View {
     @EnvironmentObject var store: PhotoStore
     @EnvironmentObject var daily: DailyStore
-    @State private var showMood = false
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -62,34 +61,6 @@ struct HomeView: View {
                     .background(Color.mujiCard)
                     .cornerRadius(12)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.mujiLine, lineWidth: 0.5))
-
-                    // 今日状态（水彩小动物脸）
-                    Button { showMood = true } label: {
-                        HStack {
-                            // 有状态就显示它自己的水彩小动物脸（粉腮红 + 小星星），没有就显示灰色小脸
-                            if let m = daily.todayMood {
-                                DailyStateFace(info: MoodInfo.info(for: m.mood), size: 52)
-                            } else {
-                                Text("🙂").font(.system(size: 28))
-                                    .frame(width: 52, height: 52)
-                                    .background(Color.mujiSoft.opacity(0.55)).clipShape(Circle())
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("今日状态").font(.headline).foregroundColor(.mujiInk)
-                                Text(daily.todayMood.map { "\($0.mood)\($0.text.isEmpty ? "" : " · \($0.text)")" } ?? "今天的状态是……？点一下选一个")
-                                    .font(.subheadline).foregroundColor(.mujiGray)
-                                    .lineLimit(2)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundColor(.mujiGray)
-                        }
-                        .padding(16)
-                        .background(Color.mujiCard)
-                        .cornerRadius(12)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.mujiLine, lineWidth: 0.5))
-                    }
-                    .buttonStyle(.plain)
-                    .sheet(isPresented: $showMood) { MoodEditorView() }
 
                     // 四种清理方式
                     Text("清理方式").font(.headline).foregroundColor(.mujiInk)

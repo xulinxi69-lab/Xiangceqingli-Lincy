@@ -56,14 +56,14 @@ final class ThemeStore: ObservableObject {
 
 // MARK: - 每日状态：16 个水彩小动物状态（Lin 喜欢的那种风格）
 // 参考她发的图：水彩小熊（粉腮红 + 小星星 + 柔和圆圈）、水彩圆脸（粉紫渐变、
-// 闭眼微笑、腮红）和「我的每日状态是…」16 格小动物。每种状态一个小动物 +
-// 一个水彩粉彩圆底 + 粉腮红 + 小星星，画法见 DailyStateFace（SwiftUI 手绘，
-// 没有直接用她的原图）。其余地方保持无印良品极简，只有状态区是彩色的。
+// 闭眼微笑、腮红）和「我的每日状态是…」16 格小动物。每种状态一张真正生成
+// 的水彩小动物图（Assets.xcassets 里的 State* 图片），DailyStateFace 直接
+// 显示图片。其余地方保持黑白极简，只有状态区是彩色的。
 // 16 个状态：微死 / 生气 / 开心 / 摸鱼 / 难过 / 发呆 / 忙碌 / 打游戏 /
 // 搬砖 / 运动 / 熬夜 / 期待中 / 饥饿 / 嘴馋 / 幸运 / 犯困
 struct DailyStateInfo {
     let name: String
-    let animal: String  // 小动物（emoji 动物脸，SwiftUI 手绘圆底上贴）
+    let imageName: String  // Assets.xcassets 里的水彩小动物图（StateWeisi 等，真实图片，不是 emoji）
     let bubble: String  // 小气泡里的话（跟原图 16 格里的小字对应）
     let light: (CGFloat, CGFloat, CGFloat)  // 水彩粉彩底色（浅色模式）
     let dark: (CGFloat, CGFloat, CGFloat)   // 水彩粉彩底色（深色模式：柔和一点但还是彩色）
@@ -84,57 +84,43 @@ struct DailyStateInfo {
 
 extension DailyStateInfo {
     static let all: [DailyStateInfo] = [
-        DailyStateInfo(name: "微死", animal: "🐱", bubble: "累", light: (1.00, 0.85, 0.62), dark: (0.88, 0.62, 0.35), ink: (0.75, 0.48, 0.15)), // 橘猫，累到微死
-        DailyStateInfo(name: "生气", animal: "🐰", bubble: "生气", light: (1.00, 0.92, 0.62), dark: (0.90, 0.72, 0.30), ink: (0.72, 0.55, 0.10)), // 奶黄兔子，气鼓鼓
-        DailyStateInfo(name: "开心", animal: "🐻", bubble: "开心", light: (1.00, 0.80, 0.62), dark: (0.90, 0.58, 0.35), ink: (0.78, 0.42, 0.18)), // 小熊布丁，开心
-        DailyStateInfo(name: "摸鱼", animal: "🐱", bubble: "摸鱼中", light: (0.88, 0.90, 0.95), dark: (0.62, 0.66, 0.78), ink: (0.45, 0.50, 0.65)), // 白猫抱鱼，摸鱼
-        DailyStateInfo(name: "难过", animal: "🐷", bubble: "呜呜呜", light: (1.00, 0.78, 0.82), dark: (0.85, 0.50, 0.55), ink: (0.80, 0.38, 0.45)), // 粉猪，哭哭
-        DailyStateInfo(name: "发呆", animal: "🐱", bubble: "加载中", light: (0.90, 0.92, 0.96), dark: (0.65, 0.68, 0.78), ink: (0.48, 0.52, 0.65)), // 白猫，发呆
-        DailyStateInfo(name: "忙碌", animal: "🐺", bubble: "忙", light: (0.78, 0.80, 0.85), dark: (0.58, 0.60, 0.68), ink: (0.42, 0.44, 0.52)), // 灰狼敲电脑，忙碌
-        DailyStateInfo(name: "打游戏", animal: "🐭", bubble: "游戏局中", light: (0.82, 0.86, 0.98), dark: (0.55, 0.60, 0.85), ink: (0.40, 0.45, 0.70)), // 蓝老鼠，打游戏
-        DailyStateInfo(name: "搬砖", animal: "🐼", bubble: "搬砖", light: (1.00, 0.88, 0.55), dark: (0.88, 0.65, 0.28), ink: (0.70, 0.50, 0.10)), // 熊猫戴安全帽，搬砖
-        DailyStateInfo(name: "运动", animal: "🐹", bubble: "运动中", light: (1.00, 0.85, 0.88), dark: (0.88, 0.55, 0.60), ink: (0.75, 0.38, 0.45)), // 粉仓鼠，运动
-        DailyStateInfo(name: "熬夜", animal: "🐰", bubble: "熬夜中", light: (0.85, 0.87, 0.97), dark: (0.58, 0.62, 0.85), ink: (0.42, 0.46, 0.70)), // 戴睡帽的兔子，熬夜
-        DailyStateInfo(name: "期待中", animal: "🐻", bubble: "期待", light: (1.00, 0.76, 0.82), dark: (0.88, 0.50, 0.58), ink: (0.78, 0.35, 0.45)), // 粉熊，期待
-        DailyStateInfo(name: "饥饿", animal: "🦥", bubble: "饿", light: (1.00, 0.93, 0.78), dark: (0.90, 0.75, 0.45), ink: (0.70, 0.55, 0.20)), // 树懒，饿饿
-        DailyStateInfo(name: "嘴馋", animal: "🐷", bubble: "嘴馋", light: (1.00, 0.82, 0.85), dark: (0.88, 0.55, 0.60), ink: (0.75, 0.40, 0.48)), // 粉猪喝奶茶，嘴馋
-        DailyStateInfo(name: "幸运", animal: "🐰", bubble: "幸运", light: (0.78, 0.92, 0.78), dark: (0.50, 0.72, 0.50), ink: (0.32, 0.60, 0.32)), // 兔子拿四叶草，幸运
-        DailyStateInfo(name: "犯困", animal: "🦊", bubble: "困", light: (0.78, 0.86, 0.98), dark: (0.55, 0.65, 0.88), ink: (0.38, 0.48, 0.72)), // 蓝狐狸戴眼镜，犯困
+        DailyStateInfo(name: "微死", imageName: "StateWeisi", bubble: "累", light: (1.00, 0.85, 0.62), dark: (0.88, 0.62, 0.35), ink: (0.75, 0.48, 0.15)), // 橘猫，累到微死
+        DailyStateInfo(name: "生气", imageName: "StateShengqi", bubble: "生气", light: (1.00, 0.92, 0.62), dark: (0.90, 0.72, 0.30), ink: (0.72, 0.55, 0.10)), // 奶黄兔子，气鼓鼓
+        DailyStateInfo(name: "开心", imageName: "StateKaixin", bubble: "开心", light: (1.00, 0.80, 0.62), dark: (0.90, 0.58, 0.35), ink: (0.78, 0.42, 0.18)), // 小熊布丁，开心
+        DailyStateInfo(name: "摸鱼", imageName: "StateMoyu", bubble: "摸鱼中", light: (0.88, 0.90, 0.95), dark: (0.62, 0.66, 0.78), ink: (0.45, 0.50, 0.65)), // 白猫抱鱼，摸鱼
+        DailyStateInfo(name: "难过", imageName: "StateNanguo", bubble: "呜呜呜", light: (1.00, 0.78, 0.82), dark: (0.85, 0.50, 0.55), ink: (0.80, 0.38, 0.45)), // 粉猪，哭哭
+        DailyStateInfo(name: "发呆", imageName: "StateFadai", bubble: "加载中", light: (0.90, 0.92, 0.96), dark: (0.65, 0.68, 0.78), ink: (0.48, 0.52, 0.65)), // 白猫，发呆
+        DailyStateInfo(name: "忙碌", imageName: "StateManglu", bubble: "忙", light: (0.78, 0.80, 0.85), dark: (0.58, 0.60, 0.68), ink: (0.42, 0.44, 0.52)), // 灰狼敲电脑，忙碌
+        DailyStateInfo(name: "打游戏", imageName: "StateDayouxi", bubble: "游戏局中", light: (0.82, 0.86, 0.98), dark: (0.55, 0.60, 0.85), ink: (0.40, 0.45, 0.70)), // 蓝老鼠，打游戏
+        DailyStateInfo(name: "搬砖", imageName: "StateBanzhuan", bubble: "搬砖", light: (1.00, 0.88, 0.55), dark: (0.88, 0.65, 0.28), ink: (0.70, 0.50, 0.10)), // 熊猫戴安全帽，搬砖
+        DailyStateInfo(name: "运动", imageName: "StateYundong", bubble: "运动中", light: (1.00, 0.85, 0.88), dark: (0.88, 0.55, 0.60), ink: (0.75, 0.38, 0.45)), // 粉仓鼠，运动
+        DailyStateInfo(name: "熬夜", imageName: "StateAoye", bubble: "熬夜中", light: (0.85, 0.87, 0.97), dark: (0.58, 0.62, 0.85), ink: (0.42, 0.46, 0.70)), // 戴睡帽的兔子，熬夜
+        DailyStateInfo(name: "期待中", imageName: "StateQidaizhong", bubble: "期待", light: (1.00, 0.76, 0.82), dark: (0.88, 0.50, 0.58), ink: (0.78, 0.35, 0.45)), // 粉熊，期待
+        DailyStateInfo(name: "饥饿", imageName: "StateJie", bubble: "饿", light: (1.00, 0.93, 0.78), dark: (0.90, 0.75, 0.45), ink: (0.70, 0.55, 0.20)), // 树懒，饿饿
+        DailyStateInfo(name: "嘴馋", imageName: "StateZuichan", bubble: "嘴馋", light: (1.00, 0.82, 0.85), dark: (0.88, 0.55, 0.60), ink: (0.75, 0.40, 0.48)), // 粉猪喝奶茶，嘴馋
+        DailyStateInfo(name: "幸运", imageName: "StateXingyun", bubble: "幸运", light: (0.78, 0.92, 0.78), dark: (0.50, 0.72, 0.50), ink: (0.32, 0.60, 0.32)), // 兔子拿四叶草，幸运
+        DailyStateInfo(name: "犯困", imageName: "StateFankun", bubble: "困", light: (0.78, 0.86, 0.98), dark: (0.55, 0.65, 0.88), ink: (0.38, 0.48, 0.72)), // 蓝狐狸戴眼镜，犯困
     ]
     static func info(for name: String) -> DailyStateInfo {
-        all.first { $0.name == name } ?? all.first { $0.name == "开心" }!
+        all.first { $0.name == name } ?? all[0]
     }
 }
 
 // 兼容旧名：原来叫 MoodInfo 的地方都继续能用
 typealias MoodInfo = DailyStateInfo
 
-// MARK: - 水彩小动物脸：粉彩圆底 + 粉腮红 + 小星星（SwiftUI 手绘）
-// 模仿 Lin 发的水彩小熊：柔和圆形底、两坨粉腮红、几颗小星星 / 小圆点。
+// MARK: - 水彩小动物脸：真实图片（Assets.xcassets 里的水彩画）
+// 以前是 SwiftUI 手绘圆底 + emoji 动物脸，看起来很廉价；现在 16 个状态
+// 都是真正生成的水彩小动物图（粉彩圆底 + 粉腮红 + 小星星），直接用 Image 显示。
 struct DailyStateFace: View {
     let info: DailyStateInfo
     var size: CGFloat = 56
     var body: some View {
-        ZStack {
-            Circle().fill(info.color.opacity(0.85))
-            // 水彩感：内圈浅一点的晕染
-            Circle().fill(Color.white.opacity(0.22)).scaleEffect(0.62).offset(y: -size * 0.08)
-            // 两坨粉腮红
-            Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.60).opacity(0.55))
-                .frame(width: size * 0.16, height: size * 0.16)
-                .offset(x: -size * 0.28, y: size * 0.12)
-            Circle().fill(Color(red: 1.0, green: 0.55, blue: 0.60).opacity(0.55))
-                .frame(width: size * 0.16, height: size * 0.16)
-                .offset(x: size * 0.28, y: size * 0.12)
-            // 小星星
-            Text("✦").font(.system(size: size * 0.16)).foregroundColor(.white.opacity(0.9))
-                .offset(x: -size * 0.32, y: -size * 0.30)
-            Text("✦").font(.system(size: size * 0.11)).foregroundColor(.white.opacity(0.7))
-                .offset(x: size * 0.34, y: -size * 0.22)
-            Text(info.animal).font(.system(size: size * 0.48))
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
+        Image(info.imageName)
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(Circle())
     }
 }
 
@@ -201,6 +187,15 @@ final class DailyStore: ObservableObject {
     private let countKey = "muji.dailyCount"
     private let dateKey = "muji.dailyDate"
     private let moodsKey = "muji.moods"
+    private let moodPromptedKey = "muji.moodPromptedDate"
+
+    // 当天第一次清理完之后才弹每日状态：今天还没填状态、且今天还没弹过
+    var shouldPromptMoodToday: Bool {
+        todayMood == nil && UserDefaults.standard.string(forKey: moodPromptedKey) != Self.todayString()
+    }
+    func markMoodPrompted() {
+        UserDefaults.standard.set(Self.todayString(), forKey: moodPromptedKey)
+    }
 
     init() {
         let today = Self.todayString()
@@ -234,6 +229,7 @@ final class DailyStore: ObservableObject {
     }
 
     func saveMood(mood: String, text: String) {
+        markMoodPrompted()
         let entry = MoodEntry(date: Self.todayString(), mood: mood, text: text)
         moodHistory.removeAll { $0.date == entry.date }
         moodHistory.insert(entry, at: 0)
@@ -308,9 +304,15 @@ final class PhotoStore: ObservableObject {
     }
 
     func photos(in album: AlbumItem) -> [PhotoItem] {
+        Self.fetchPhotos(in: album.collection)
+    }
+
+    // 不碰任何 @Published 状态，专门给后台线程调用：取一个相册里的照片
+    // 不经过主线程，再大的相册也不会卡住界面
+    nonisolated static func fetchPhotos(in collection: PHAssetCollection) -> [PhotoItem] {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        let result = PHAsset.fetchAssets(in: album.collection, options: options)
+        let result = PHAsset.fetchAssets(in: collection, options: options)
         var items: [PhotoItem] = []
         result.enumerateObjects { asset, _, _ in items.append(PhotoItem(id: asset.localIdentifier, asset: asset)) }
         return items
@@ -353,20 +355,28 @@ final class PhotoStore: ObservableObject {
         if a.pixelCount != b.pixelCount { return a.pixelCount > b.pixelCount }
         return a.creationDate > b.creationDate
     }
-    func similarGroups(in list: [PhotoItem]) -> [SimilarGroup] {
-        var groups: [SimilarGroup] = []
-        var used = Set<String>()
+    nonisolated func similarGroups(in list: [PhotoItem]) -> [SimilarGroup] {
+        // 按拍摄时间排好序后只扫一遍：和组里上一张在 5 秒内、或同一个连拍，
+        // 就归进同一组；否则开新组。O(n log n)，几千张照片也瞬间算完。
+        // 注意：不要在 View 的 body 里每刷新一次就调这个函数（以前就是这么卡死的），
+        // 只在加载列表时算一次，存起来用。
         let sorted = list.sorted { $0.creationDate < $1.creationDate }
-        for item in sorted where !used.contains(item.id) {
-            var group = [item]
-            used.insert(item.id)
-            for other in sorted where !used.contains(other.id) {
-                let sameBurst = item.asset.burstIdentifier != nil && item.asset.burstIdentifier == other.asset.burstIdentifier
-                let close = abs(other.creationDate.timeIntervalSince(item.creationDate)) < 5
-                if sameBurst || close { group.append(other); used.insert(other.id) }
-            }
-            if group.count > 1 { groups.append(SimilarGroup(photos: group.sorted(by: PhotoStore.bestFirst))) }
+        var groups: [SimilarGroup] = []
+        var current: [PhotoItem] = []
+        func flush() {
+            if current.count > 1 { groups.append(SimilarGroup(photos: current.sorted(by: PhotoStore.bestFirst))) }
+            current = []
         }
+        for item in sorted {
+            if let last = current.last {
+                let sameBurst = item.asset.burstIdentifier != nil && item.asset.burstIdentifier == last.asset.burstIdentifier
+                let close = abs(item.creationDate.timeIntervalSince(last.creationDate)) < 5
+                if sameBurst || close { current.append(item); continue }
+                flush()
+            }
+            current.append(item)
+        }
+        flush()
         return groups
     }
 

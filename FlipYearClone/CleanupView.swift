@@ -14,29 +14,47 @@ enum CleanupMode: Hashable {
         case .album(let a): return a.title
         }
     }
+    // 空列表时给用户的提示（不再直接崩溃 / 卡死）
+    var emptyHint: String {
+        switch self {
+        case .random: return "相册里还没有照片，先去拍几张吧。"
+        case .all: return "相册里还没有照片。"
+        case .month(let m): return "\(m.label)里没有照片。"
+        case .album(let a): return "「\(a.title)」这个相册里没有照片。"
+        }
+    }
 }
 
 // MARK: - 通用清理：逐张看，留下 / 待删，相似的归在一起
+// v3.5 重写，修了 v3.4 的三个大坑：
+// 1. 滑动/按钮没反应：以前用 index + computed remaining，待删后列表会缩水，
+//    index 对不上，照片看起来“停在原界面”；现在用一个待看队列 queue，
+//    留下/待删就是把队首那张弹出（带左右滑走动画），再也不会错位。
+// 2. 其他三个入口一点就卡死：以前 body 里每次刷新都调 O(n²) 的 similarGroups，
+//    全部照片几千张时主线程直接冻住；现在相似分组只在加载时算一次，
+//    放在后台线程算，算完再回主线程显示。相册照片也在后台取。
+// 3. 强制解包：这条路径上不再有任何 !。
 struct CleanupSessionView: View {
     @EnvironmentObject var store: PhotoStore
     @EnvironmentObject var daily: DailyStore
     let mode: CleanupMode
-    @State private var list: [PhotoItem] = []
-    @State private var index = 0
+    @State private var queue: [PhotoItem] = []          // 还没看过的照片（队首就是当前这张）
+    @State private var totalCount = 0
+    @State private var groups: [SimilarGroup] = []      // 加载时算好，body 里不再算
     @State private var sortNewestFirst = true
     @State private var showConfirm = false
     @State private var result = ""
-    @State private var undoStack: [String] = []
+    @State private var undoStack: [PhotoItem] = []
     @State private var lastDeletedCount = 0
+    @State private var isLoading = true
+    @State private var dragOffset: CGFloat = 0
+    @State private var showMoodPrompt = false           // 当天第一次清理完后自动弹每日状态
 
     var monthItem: MonthItem? {
         if case .month(let m) = mode { return m }
         return nil
     }
-
-    var remaining: [PhotoItem] {
-        list.filter { !store.pendingDeleteIds.contains($0.id) }
-    }
+    var current: PhotoItem? { queue.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -52,17 +70,24 @@ struct CleanupSessionView: View {
                 .onChange(of: sortNewestFirst) { _, _ in applySort() }
             }
 
-            let groups = store.similarGroups(in: list)
             if !groups.isEmpty {
                 Text("相似 / 连拍 \(groups.count) 组，已把最好的一张放上面")
                     .font(.caption).foregroundColor(.mujiAccent)
             }
-            Text("共 \(list.count) 张 · 待删 \(store.pendingDeleteIds.count) 张 · 今天已清理 \(daily.cleanedToday) 张")
+            Text("共 \(totalCount) 张 · 待删 \(store.pendingDeleteIds.count) 张 · 今天已清理 \(daily.cleanedToday) 张")
                 .font(.caption).foregroundColor(.mujiGray)
 
-            if list.isEmpty {
-                Text("这里还没有照片").foregroundColor(.mujiGray).padding()
-            } else if remaining.isEmpty {
+            if isLoading {
+                ProgressView("正在读取照片…").padding()
+            } else if totalCount == 0 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(mode.emptyHint).foregroundColor(.mujiGray).padding(.vertical, 8)
+                    if store.photos.isEmpty {
+                        Button("允许访问相册") { store.requestAccess() }
+                            .padding(12).background(Color.mujiBeige).foregroundColor(.mujiInk).cornerRadius(8)
+                    }
+                }
+            } else if queue.isEmpty {
                 VStack(spacing: 12) {
                     Text("看完了").font(.title3).foregroundColor(.mujiInk)
                     Text("待删 \(store.pendingDeleteIds.count) 张，确认后会移到「最近删除」。")
@@ -76,34 +101,44 @@ struct CleanupSessionView: View {
                     if !result.isEmpty { Text(result).foregroundColor(.mujiGray) }
                 }
                 .frame(maxWidth: .infinity).padding()
-            } else if index < remaining.count {
-                let item = remaining[min(index, remaining.count - 1)]
-                // 相似组提示：这张有相似的
+            } else if let item = current {
                 if let g = groups.first(where: { $0.photos.contains(item) }) {
                     Text("这组有 \(g.photos.count) 张相似的，最好的是上面这张")
                         .font(.caption).foregroundColor(.mujiAccent)
                 }
                 PhotoThumb(item: item, size: CGSize(width: 800, height: 1000))
+                    .id(item.id)  // 关键：换照片时强制换一个新视图，不然旧图会一直赖着不走
                     .frame(height: 380).cornerRadius(12)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.mujiLine, lineWidth: 0.5))
+                    .offset(x: dragOffset)
+                    .rotationEffect(.degrees(Double(dragOffset / 20)))
+                    .gesture(
+                        DragGesture()
+                            .onChanged { value in dragOffset = value.translation.width }
+                            .onEnded { value in
+                                if value.translation.width < -100 { advance(keep: true) }        // 往左滑 = 留下
+                                else if value.translation.width > 100 { advance(keep: false) }   // 往右滑 = 待删
+                                else { withAnimation(.spring()) { dragOffset = 0 } }              // 没滑够就弹回来
+                            }
+                    )
                 HStack {
-                    Button("留下") { index += 1 }
+                    Button("留下") { advance(keep: true) }
                         .frame(maxWidth: .infinity).padding(12)
                         .background(Color.mujiCard).foregroundColor(.mujiInk).cornerRadius(10)
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.mujiLine, lineWidth: 0.5))
-                    Button("待删") {
-                        store.pendingDeleteIds.insert(item.id)
-                        undoStack.append(item.id)
-                        index += 1
-                    }
-                    .frame(maxWidth: .infinity).padding(12)
-                    .background(Color.mujiBeige).foregroundColor(.mujiInk).cornerRadius(10)
+                    Button("待删") { advance(keep: false) }
+                        .frame(maxWidth: .infinity).padding(12)
+                        .background(Color.mujiBeige).foregroundColor(.mujiInk).cornerRadius(10)
                 }
                 HStack {
                     Button("撤销上一次") {
-                        if let last = undoStack.popLast() { store.pendingDeleteIds.remove(last) }
+                        if let last = undoStack.popLast() {
+                            store.pendingDeleteIds.remove(last.id)
+                            queue.insert(last, at: 0)
+                        }
                     }
                     .font(.subheadline).foregroundColor(.mujiGray)
+                    .disabled(undoStack.isEmpty)
                     Spacer()
                     Button("确认删除 \(store.pendingDeleteIds.count) 张") { showConfirm = true }
                         .font(.subheadline).foregroundColor(.mujiAccent)
@@ -123,6 +158,7 @@ struct CleanupSessionView: View {
         .padding(20)
         .background(Color.mujiBg)
         .onAppear { load() }
+        .sheet(isPresented: $showMoodPrompt) { MoodEditorView() }
         .alert("确认删除？", isPresented: $showConfirm) {
             Button("删除 \(store.pendingDeleteIds.count) 张", role: .destructive) {
                 let n = store.pendingDeleteIds.count
@@ -131,8 +167,12 @@ struct CleanupSessionView: View {
                         daily.addCleaned(n)
                         lastDeletedCount = n
                         result = "已删 \(n) 张，移到「最近删除」，30 天内可恢复"
-                        index = 0
                         load()
+                        // 当天第一次清理完：自动弹出每日状态让她填，今天只弹一次
+                        if daily.shouldPromptMoodToday {
+                            daily.markMoodPrompted()
+                            showMoodPrompt = true
+                        }
                     } else {
                         result = "删除失败：\(store.errorMessage ?? "")"
                     }
@@ -144,22 +184,49 @@ struct CleanupSessionView: View {
         }
     }
 
-    func load() {
-        switch mode {
-        case .random:
-            list = store.randomPhotos(count: 20)
-        case .all:
-            list = store.photos
-            applySort()
-        case .month(let m):
-            list = store.photos(forMonth: m)
-        case .album(let a):
-            list = store.photos(in: a)
+    // 留下 = 卡片往左滑走，待删 = 往右滑走，然后弹出队首、看下一张
+    func advance(keep: Bool) {
+        guard let item = queue.first else { return }
+        if !keep {
+            store.pendingDeleteIds.insert(item.id)
+            undoStack.append(item)
         }
-        index = 0
+        let direction: CGFloat = keep ? -1 : 1
+        withAnimation(.easeIn(duration: 0.22)) { dragOffset = direction * 400 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            if !queue.isEmpty { queue.removeFirst() }
+            dragOffset = 0
+        }
+    }
+
+    func load() {
+        isLoading = true
+        undoStack = []
+        Task.detached(priority: .userInitiated) {
+            // 相册那路最重：PHAsset.fetchAssets 放在后台线程做，不占主线程
+            var list: [PhotoItem]
+            switch mode {
+            case .random:
+                list = await MainActor.run { store.randomPhotos(count: 20) }
+            case .all:
+                list = await MainActor.run { store.photos }
+            case .month(let m):
+                list = await MainActor.run { store.photos(forMonth: m) }
+            case .album(let a):
+                list = PhotoStore.fetchPhotos(in: a.collection)
+            }
+            // 相似分组也在后台算一次（新版是 O(n log n)，不再卡主线程）
+            let foundGroups = store.similarGroups(in: list)
+            await MainActor.run {
+                queue = list
+                totalCount = list.count
+                groups = foundGroups
+                isLoading = false
+            }
+        }
     }
     func applySort() {
-        list.sort { sortNewestFirst ? $0.creationDate > $1.creationDate : $0.creationDate < $1.creationDate }
+        queue.sort { sortNewestFirst ? $0.creationDate > $1.creationDate : $0.creationDate < $1.creationDate }
     }
 }
 
@@ -172,51 +239,73 @@ struct TagChip: View {
     }
 }
 
-// MARK: - 按月选
+// MARK: - 按月选（月份列表只算一次，不再每次刷新都重算）
 struct MonthPickerView: View {
     @EnvironmentObject var store: PhotoStore
+    @State private var months: [MonthItem] = []
+    @State private var loaded = false
     var body: some View {
-        List {
-            ForEach(store.months()) { m in
-                NavigationLink { CleanupSessionView(mode: .month(m)) } label: {
-                    HStack {
-                        Text(m.label).foregroundColor(.mujiInk)
-                        Spacer()
-                        if store.cleanedMonths.contains(m.id) {
-                            Text("已清理").font(.caption).foregroundColor(.mujiAccent)
+        Group {
+            if !loaded {
+                ProgressView("正在读取…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if months.isEmpty {
+                Text("还没有照片，没法按月分").foregroundColor(.mujiGray).padding()
+            } else {
+                List {
+                    ForEach(months) { m in
+                        NavigationLink { CleanupSessionView(mode: .month(m)) } label: {
+                            HStack {
+                                Text(m.label).foregroundColor(.mujiInk)
+                                Spacer()
+                                if store.cleanedMonths.contains(m.id) {
+                                    Text("已清理").font(.caption).foregroundColor(.mujiAccent)
+                                }
+                                Text("\(m.count) 张").font(.caption).foregroundColor(.mujiGray)
+                            }
                         }
-                        Text("\(m.count) 张").font(.caption).foregroundColor(.mujiGray)
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .background(Color.mujiBg)
         .navigationTitle("按每个月清理")
+        .onAppear {
+            guard !loaded else { return }
+            Task.detached(priority: .userInitiated) {
+                let list = await MainActor.run { store.months() }
+                await MainActor.run { months = list; loaded = true }
+            }
+        }
     }
 }
 
-// MARK: - 选相册
+// MARK: - 选相册（相册列表来自已加载的 store，不再现取现卡）
 struct AlbumPickerView: View {
     @EnvironmentObject var store: PhotoStore
     var body: some View {
-        List {
-            ForEach(store.albums) { a in
-                NavigationLink { CleanupSessionView(mode: .album(a)) } label: {
-                    HStack {
-                        Text(a.title).foregroundColor(.mujiInk)
-                        Spacer()
-                        Text("\(a.count) 张").font(.caption).foregroundColor(.mujiGray)
+        Group {
+            if store.isLoading {
+                ProgressView("正在读取相册…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if store.albums.isEmpty {
+                Text("还没有相册，请先允许访问照片").foregroundColor(.mujiGray).padding()
+            } else {
+                List {
+                    ForEach(store.albums) { a in
+                        NavigationLink { CleanupSessionView(mode: .album(a)) } label: {
+                            HStack {
+                                Text(a.title).foregroundColor(.mujiInk)
+                                Spacer()
+                                Text("\(a.count) 张").font(.caption).foregroundColor(.mujiGray)
+                            }
+                        }
                     }
                 }
-            }
-            if store.albums.isEmpty {
-                Text("还没有相册，请先允许访问照片").foregroundColor(.mujiGray)
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .background(Color.mujiBg)
         .navigationTitle("选择相册清理")
     }
